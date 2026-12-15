@@ -25,3 +25,7 @@ HTML 분석에서 매물 링크만 탐색, 소재지 중복 분석 생략. 텍�
 GitHub 기존 .github/workflows/build.yml과 프로젝트 경로 유지. 전체 daangn_android_source 폴더를 업로드 후 빌드.
 
 3.0.3: compact four-row header, search magnifier, scrollable scope selector (all / seven geographic groups / individual offices), single-line work status with tap-to-open details, settings collapsed by default. Nationwide retains existing five-worker engine; group and single-office scopes use one worker. No changes to HTTP engine, cache, request pacing or detail popup. Region assignment uses supplied names; Incheon in Gyeonggi, Daejeon/Sejong in Chungcheong, Busan/Daegu/Ulsan in Gyeongsang, Gwangju in Jeolla. Android build and screen testing not performed here.
+
+3.0.4: 중지 즉시 지역 선택 활성화. 기존 요청 종료 후 새 검색 가능.
+
+3.0.5 변경사항: 공개 기본 검색 먼저 표시, 명시적 다음 페이지 링크만 순차 수집, 지역 결과 URL 중복 제거 및 추가매물 주황색 이미지 테두리, 기본/추가 개수와 추가매물 필터, 투명 작업 상태, 시/군 표시명. 공개 HTML의 더보기 버튼에 다음 페이지 URL이 없으면 기본매물* 표기 및 상세 보고에 미완료 안내. 추가매물은 실제 수집한 기본 결과 기준. 접근 제한 시 중지 유지. Android SDK/Jsoup 미설치로 APK 빌드 및 실제 기기 실행 미검증. 기존 1.2초 요청 간격 유지.

@@ -51,6 +51,25 @@ final class SearchEngine {
  static String norm(String s){return s.replace(" ","").replace("강원특별자치도","강원도").replace("전북특별자치도","전라북도").replace("서울시","서울특별시");}
  static void ids(Object o,String name,Set<String> out){if(o instanceof JSONArray){JSONArray a=(JSONArray)o;for(int i=0;i<a.length();i++)ids(a.opt(i),name,out);}else if(o instanceof JSONObject){JSONObject j=(JSONObject)o;String id=j.optString("name3Id",j.optString("id"));String full=j.optString("name1")+" "+j.optString("name2")+" "+j.optString("name3");if(id.matches("[0-9]+")&&(norm(full).equals(norm(name))||norm(j.optString("name")).equals(norm(name))))out.add(id);Iterator<String> keys=j.keys();while(keys.hasNext())ids(j.opt(keys.next()),name,out);}}
  interface Stage { void report(String message); }
+ interface PageResult {void accept(Parsed p);}
+ // Follow only public, explicitly supplied same-search pagination URLs.
+ String searchBase(String q,AtomicBoolean stop,Stage stage,PageResult result)throws Exception {
+  SearchStats.Region m=new SearchStats.Region("기본매물");current.set(m);activeStage.set(stage);long begin=android.os.SystemClock.elapsedRealtime();metrics.jobs.incrementAndGet();
+  try{String path="/kr/search/buy-sell/?q="+enc(q);Set<String> visited=new HashSet<>();int page=0;
+   while(!stop.get()){
+    if(!visited.add(path))return "다음 페이지 반복";
+    stage.report("기본매물 "+(++page)+"페이지 요청");Response res=fetch(path,true,stop);
+    if(!validBase(res.uri,q))throw new Unknown("기본 검색 주소 확인 실패");
+    long t=android.os.SystemClock.elapsedRealtime();Parsed parsed;try{parsed=parse(res.body);}finally{m.parseMs+=android.os.SystemClock.elapsedRealtime()-t;}
+    result.accept(parsed);stage.report("기본매물 "+page+"페이지 수신");
+    Document doc=Jsoup.parse(res.body,res.uri.toString());URI next=null;
+    for(Element a:doc.select("a[href], link[rel=next][href]")){String label=a.text().trim();if(!Arrays.asList(a.attr("rel").split("\\s+")).contains("next")&&!label.equals("다음")&&!label.equals("다음 페이지")&&!label.equals("더보기"))continue;try{URI u=res.uri.resolve(a.attr("href"));if(validBase(u,q)&&!u.equals(res.uri)){next=u;break;}}catch(Exception ignored){}}
+    if(next==null){for(Element b:doc.select("button"))if(b.text().trim().equals("더보기")&&!b.hasAttr("aria-haspopup")&&!b.hasAttr("disabled"))return "더보기 버튼의 공개 페이지 주소 미확인";return null;}
+    path=next.getRawPath()+"?"+next.getRawQuery();
+   }return "검색 중지";
+  }catch(Exception e){m.failed=true;m.timeout=e instanceof java.net.SocketTimeoutException;throw e;}finally{m.totalMs=android.os.SystemClock.elapsedRealtime()-begin;metrics.regions.add(m);metrics.jobs.decrementAndGet();current.remove();activeStage.remove();}
+ }
+ static boolean validBase(URI u,String q){try{if(!"https".equals(u.getScheme())||!Arrays.asList("www.daangn.com","daangn.com").contains(u.getHost())||u.getUserInfo()!=null||u.getPort()!=-1||!"/kr/search/buy-sell/".equals(u.getPath())||u.getRawQuery()==null)return false;int found=0;for(String part:u.getRawQuery().split("&")){String[] kv=part.split("=",2);String key=URLDecoder.decode(kv[0],"UTF-8");if(key.equals("in")||key.equals("region"))return false;if(key.equals("q")){if(kv.length!=2||!q.equals(URLDecoder.decode(kv[1],"UTF-8")))return false;found++;}}return found==1;}catch(Exception e){return false;}}
  Parsed search(JSONObject r,String q,boolean sale,AtomicBoolean stop,Stage stage,boolean fresh)throws Exception {
   SearchStats.Region m=new SearchStats.Region(r.optString("office"));current.set(m);activeStage.set(stage);long begin=android.os.SystemClock.elapsedRealtime();metrics.jobs.incrementAndGet();
   try{if(stop.get())throw new InterruptedIOException("중지");String name=r.optString("name"),code=r.optString("code"),slug;String key=code+"\n"+q+"\n"+sale;
