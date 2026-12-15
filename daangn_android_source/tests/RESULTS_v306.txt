@@ -1,0 +1,4 @@
+PASS: 167 unique map codes match regions.json exactly; groups 1,34,18,28,47,37,2.
+PASS: local Java RegionGroupsCheck and BatchCheck (167 jobs exactly once, peak 5, stop, failure, sort).
+Saved HTML fixture: 36 unique article links contain exact leaf span label 바로구매 (Python HTML check, not Android parser execution).
+Not tested: Android compilation, UI on device, live network. Map is schematic, not administrative boundary data.
