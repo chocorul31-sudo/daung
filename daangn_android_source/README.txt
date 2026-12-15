@@ -1,3 +1,2 @@
-2.9.1: existing single-region public search retained. Nationwide selection opens a list of 167 official search links for manual navigation. Multi-select saved HTML (up to 167) parses locally in 1/4/10/20 worker threads, with progress, stop, AND filtering, dedup and price sort. No nationwide automated network requests or IP rotation. Thumbnails use two background workers, allowed image hosts, bounded response size and memory cache. Android build/runtime not verified here. Existing GitHub workflow unchanged.
-
-2.9.2: 단일 지역 미지정 접속 진단 버튼 추가. 자동 재시도/리디렉션 없음. 전국 자동 네트워크 검색 미구현. Android 컴파일 및 실제 접속 미검증.
+v2.9.3 연동 진단
+기존 GitHub workflow 유지. 연동 방식 테스트 메뉴: 단일 공개 웹 진단, 오프라인 합성 샘플, 저장 HTML 분석, 공식 API 상태. 공식 API 제공 및 자동화 허가 미확인. 전국 자동 네트워크 요청 없음. 매물 클릭은 내부 정보 팝업, 공식 주소는 복사만. 실제 Android 빌드/실행 미검증.
