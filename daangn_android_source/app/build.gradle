@@ -2,5 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'kr.blueping.localmarket'
  compileSdk 35
- defaultConfig { applicationId 'kr.blueping.localmarket'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0' }
+ defaultConfig { applicationId 'kr.blueping.localmarket'; minSdk 23; targetSdk 35; versionCode 31; versionName '2.9.2' }
 }
+
+dependencies { implementation "org.jsoup:jsoup:1.18.3" }
