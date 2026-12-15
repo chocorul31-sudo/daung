@@ -1,0 +1,13 @@
+package kr.blueping.localmarket;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.*;
+import org.json.*;
+final class SearchCache {
+ private final File dir; private static final long TTL=600000, LIMIT=32L*1024*1024;
+ SearchCache(File parent){dir=new File(parent,"search_results_v302");}
+ private File file(String key)throws Exception{byte[] digest=MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));StringBuilder b=new StringBuilder();for(byte v:digest)b.append(String.format(Locale.ROOT,"%02x",v&255));return new File(dir,b+".json");}
+ synchronized SearchEngine.Parsed get(String key){try{File f=file(key);long age=System.currentTimeMillis()-f.lastModified();if(!f.isFile()||age<0||age>TTL||f.length()>2*1024*1024){f.delete();return null;}JSONObject root;try(InputStream in=new FileInputStream(f)){root=new JSONObject(SearchEngine.read(in));}SearchEngine.Parsed p=new SearchEngine.Parsed();p.raw=root.getInt("raw");p.invalid=root.getInt("invalid");JSONArray a=root.getJSONArray("items");for(int i=0;i<a.length();i++){JSONObject j=a.getJSONObject(i);SearchEngine.Item x=new SearchEngine.Item();x.url=j.getString("url");x.title=j.getString("title");x.price=j.getDouble("price");x.image=j.getString("image");x.description=j.getString("description");x.region=j.getString("region");x.available=j.getBoolean("available");x.createdAt=j.getLong("createdAt");x.displayedAt=j.getLong("displayedAt");p.items.put(x.url,x);}return p.items.isEmpty()?null:p;}catch(Exception e){return null;}}
+ synchronized void put(String key,SearchEngine.Parsed p){if(p.items.isEmpty())return;File temp=null;try{if(!dir.isDirectory()&&!dir.mkdirs())return;JSONArray a=new JSONArray();for(SearchEngine.Item x:p.items.values())a.put(new JSONObject().put("url",x.url).put("title",x.title).put("price",x.price).put("image",x.image).put("description",x.description).put("region",x.region).put("available",x.available).put("createdAt",x.createdAt).put("displayedAt",x.displayedAt));byte[] b=new JSONObject().put("raw",p.raw).put("invalid",p.invalid).put("items",a).toString().getBytes(StandardCharsets.UTF_8);if(b.length>2*1024*1024)return;File dest=file(key);temp=File.createTempFile("result-",".tmp",dir);try(OutputStream out=new FileOutputStream(temp)){out.write(b);}if(!temp.renameTo(dest))return;File[] files=dir.listFiles((d,n)->n.endsWith(".json"));if(files==null)return;Arrays.sort(files,Comparator.comparingLong(File::lastModified));long total=0;for(File f:files)total+=f.length();long now=System.currentTimeMillis();for(File f:files)if(now-f.lastModified()>TTL||total>LIMIT){long len=f.length();if(f.delete())total-=len;}}catch(Exception ignored){}finally{if(temp!=null)temp.delete();}}
+}

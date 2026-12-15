@@ -1,0 +1,19 @@
+PASS: 167 jobs completed
+PASS: worker shutdown
+PASS: all regions exactly once
+PASS: peak exactly 5 concurrent jobs
+PASS: completion exactly once
+PASS: single-region mode only one job
+PASS: stop prevents next wave
+PASS: single failure does not lose remaining jobs
+PASS: latest first, unknown timestamps last
+PASS: 20 simulated HTTP jobs; peak 5; pacing retained; active 0 at end
+PASS: local HTTP, workers=1, peak=1, 10/10, elapsed=2886ms
+PASS: local HTTP, workers=5, peak=5, 10/10, elapsed=687ms
+Local benchmark 4.20x (40ms interval; artificial response; not Daangn performance)
+PASS: production 1200ms pacing, 5 workers, 250ms simulated response, peak HTTP=1, elapsed=5062ms
+PASS: Java syntax parse of 11 source files (not Android compilation)
+PASS: all 167 original region records byte-identical
+PASS: UI wiring and existing function presence (static check)
+
+3.0.3 local checks: RegionGroupsCheck: seven groups, counts 1/34/18/28/47/37/2; 167 unique codes. BatchCheck rerun: passed. Javac parse-only syntax check passed; Android SDK compilation not performed. No external network requests.

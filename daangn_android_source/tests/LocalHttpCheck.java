@@ -1,0 +1,10 @@
+package kr.blueping.localmarket;
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;import java.util.concurrent.*;import java.util.concurrent.atomic.*;
+public class LocalHttpCheck {
+ static long run(int limit,int port)throws Exception{
+  ExecutorService pool=Executors.newFixedThreadPool(limit);AtomicBoolean stop=new AtomicBoolean();RequestPace pace=new RequestPace(40);SearchStats metrics=new SearchStats();CountDownLatch finished=new CountDownLatch(1);AtomicInteger ok=new AtomicInteger();long begin=System.nanoTime();
+  RegionBatch.<Integer>launch(pool,10,limit,stop,i->{pace.await(stop);HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:"+port+"/").openConnection();metrics.enter();try{c.setConnectTimeout(2000);c.setReadTimeout(2000);try(java.io.InputStream in=c.getInputStream()){while(in.read()!=-1){}return c.getResponseCode();}}finally{c.disconnect();metrics.leave();}},(i,data,error)->{if(error==null&&data==200)ok.incrementAndGet();},finished::countDown);pool.shutdown();if(!finished.await(15,TimeUnit.SECONDS)||ok.get()!=10||metrics.peak.get()!=limit||metrics.http.get()!=0)throw new AssertionError("HTTP test failed");long ms=(System.nanoTime()-begin)/1000000;System.out.println("PASS: local HTTP, workers="+limit+", peak="+metrics.peak.get()+", 10/10, elapsed="+ms+"ms");return ms;
+ }
+ public static void main(String[] args)throws Exception{HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);ExecutorService handlers=Executors.newFixedThreadPool(5);server.setExecutor(handlers);server.createContext("/",exchange->{try{Thread.sleep(240);byte[] b={79,75};exchange.sendResponseHeaders(200,b.length);try(java.io.OutputStream out=exchange.getResponseBody()){out.write(b);}}catch(InterruptedException e){Thread.currentThread().interrupt();}finally{exchange.close();}});server.start();try{long one=run(1,server.getAddress().getPort()),five=run(5,server.getAddress().getPort());if(five>=one)throw new AssertionError("not faster");System.out.printf("Local benchmark %.2fx (40ms interval; artificial response; not Daangn performance)%n",(double)one/five);}finally{server.stop(0);handlers.shutdownNow();}}
+}
