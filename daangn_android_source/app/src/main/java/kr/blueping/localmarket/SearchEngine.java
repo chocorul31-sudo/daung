@@ -18,14 +18,14 @@ final class SearchEngine {
  static final class Parsed { final LinkedHashMap<String,Item> items=new LinkedHashMap<>(); int raw,invalid; }
  static final class Restricted extends IOException { Restricted(String s){super(s);} }
  static final class Unknown extends IOException { Unknown(String s){super(s);} }
- private final RequestPace pace=new RequestPace(1200);
+ private final RequestPace pace=new RequestPace(100);
  final SearchStats metrics=new SearchStats();
  private final ThreadLocal<SearchStats.Region> current=new ThreadLocal<>();
  private final ThreadLocal<Stage> activeStage=new ThreadLocal<>();
  private void phase(String text){Stage s=activeStage.get();if(s!=null)s.report(text);}
  private android.content.SharedPreferences regionPrefs; private SearchCache diskCache;
  void init(android.content.Context c){regionPrefs=c.getSharedPreferences("region_ids_v1",0);diskCache=new SearchCache(c.getCacheDir());}
- private static final long REGION_TTL=7L*24*60*60*1000, RESULT_TTL=120000;
+ private static final long REGION_TTL=365L*24*60*60*1000, RESULT_TTL=120000;
  private final LinkedHashMap<String,CacheEntry> results=new LinkedHashMap<>(32,.75f,true);
  private static final class CacheEntry {final Parsed parsed;final long time;CacheEntry(Parsed p){parsed=p;time=android.os.SystemClock.elapsedRealtime();}}
  private int cachedItems=0;
@@ -70,6 +70,7 @@ final class SearchEngine {
   }catch(Exception e){m.failed=true;m.timeout=e instanceof java.net.SocketTimeoutException;throw e;}finally{m.totalMs=android.os.SystemClock.elapsedRealtime()-begin;metrics.regions.add(m);metrics.jobs.decrementAndGet();current.remove();activeStage.remove();}
  }
  static boolean validBase(URI u,String q){try{if(!"https".equals(u.getScheme())||!Arrays.asList("www.daangn.com","daangn.com").contains(u.getHost())||u.getUserInfo()!=null||u.getPort()!=-1||!"/kr/search/buy-sell/".equals(u.getPath())||u.getRawQuery()==null)return false;int found=0;for(String part:u.getRawQuery().split("&")){String[] kv=part.split("=",2);String key=URLDecoder.decode(kv[0],"UTF-8");if(key.equals("in")||key.equals("region"))return false;if(key.equals("q")){if(kv.length!=2||!q.equals(URLDecoder.decode(kv[1],"UTF-8")))return false;found++;}}return found==1;}catch(Exception e){return false;}}
+ static String finalQuery(Response res,String q)throws UnsupportedEncodingException {if(!"/kr/search/buy-sell/".equals(res.uri.getPath()))return null;String actual=null;for(String part:res.uri.getRawQuery()==null?new String[0]:res.uri.getRawQuery().split("&")){String[] kv=part.split("=",2);if(kv.length==2&&(kv[0].equals("q")||kv[0].equals("search")))actual=URLDecoder.decode(kv[1],"UTF-8");}if(actual==null||!(actual.equals(q)||actual.endsWith(" "+q)))return null;return actual;}
  Parsed search(JSONObject r,String q,boolean sale,AtomicBoolean stop,Stage stage,boolean fresh)throws Exception {
   SearchStats.Region m=new SearchStats.Region(r.optString("office"));current.set(m);activeStage.set(stage);long begin=android.os.SystemClock.elapsedRealtime();metrics.jobs.incrementAndGet();
   try{if(stop.get())throw new InterruptedIOException("중지");String name=r.optString("name"),code=r.optString("code"),slug;String key=code+"\n"+q+"\n"+sale;
@@ -78,8 +79,13 @@ final class SearchEngine {
    synchronized(regionCache){slug=regionCache.get(code);long now=System.currentTimeMillis();Long ts=regionTimes.get(code);if(ts==null||now-ts<0||now-ts>REGION_TTL)slug=null;if(slug==null&&regionPrefs!=null){long saved=regionPrefs.getLong(code+"_time",0);if(now-saved>=0&&now-saved<=REGION_TTL)slug=regionPrefs.getString(code,null);if(slug!=null){regionCache.put(code,slug);regionTimes.put(code,saved);}}}
    if(slug==null){stage.report("지역 ID 조회 중");String leaf=name.substring(name.lastIndexOf(' ')+1);Response rr=fetch("/kr/api/v1/regions/keyword?keyword="+enc(leaf),false,stop);Set<String> found=new HashSet<>();ids(new JSONTokener(rr.body).nextValue(),name,found);if(found.size()!=1)throw new IOException("정확한 당근 지역 ID 미확인");slug=leaf+"-"+found.iterator().next();long now=System.currentTimeMillis();synchronized(regionCache){regionCache.put(code,slug);regionTimes.put(code,now);if(regionPrefs!=null)regionPrefs.edit().putString(code,slug).putLong(code+"_time",now).apply();}}else m.regionHit=true;
    }finally{m.lookupMs=android.os.SystemClock.elapsedRealtime()-lookup;}
-   stage.report("매물 검색 요청 · 응답 대기 중");long search=android.os.SystemClock.elapsedRealtime();Response res;try{res=fetch("/kr/buy-sell/?in="+enc(slug)+"&search="+enc(q)+(sale?"&only_on_sale=true":""),true,stop);}finally{m.searchMs=android.os.SystemClock.elapsedRealtime()-search;}
-   if(!"/kr/search/buy-sell/".equals(res.uri.getPath()))throw new Unknown("최종 검색 경로 미확인");String actual=null;for(String part:res.uri.getRawQuery()==null?new String[0]:res.uri.getRawQuery().split("&")){String[] kv=part.split("=",2);if(kv.length==2&&(kv[0].equals("q")||kv[0].equals("search")))actual=URLDecoder.decode(kv[1],"UTF-8");}if(actual==null||!(actual.equals(q)||actual.endsWith(" "+q)))throw new Unknown("최종 검색어 미확인");stage.report("응답 수신 · 매물 및 등록 시간 분석 중");long parseStart=android.os.SystemClock.elapsedRealtime();Parsed parsed;try{parsed=parse(res.body);}finally{m.parseMs=android.os.SystemClock.elapsedRealtime()-parseStart;}if(stop.get())throw new InterruptedIOException("중지");cache(key,parsed);if(diskCache!=null)diskCache.put(key,parsed);return parsed;
+   String sp=sale?"&only_on_sale=true":"";String kw=regionPrefs==null?null:regionPrefs.getString(slug+"_kw",null);
+   stage.report("매물 검색 요청 · 응답 대기 중");long search=android.os.SystemClock.elapsedRealtime();Response res=null;String actual=null;try{
+    // 학습된 지역 키워드가 있으면 최종 주소로 바로 요청(리디렉션 0회). 결과가 맞지 않으면 키워드를 지우고 아래 방식으로 다시 시도.
+    if(kw!=null){try{res=fetch("/kr/search/buy-sell/?q="+enc(kw+" "+q)+sp,true,stop);actual=finalQuery(res,q);if(actual==null||!actual.equals(kw+" "+q))res=null;}catch(Unknown e){res=null;}if(res==null&&regionPrefs!=null)regionPrefs.edit().remove(slug+"_kw").apply();}
+    // 기존 /kr/buy-sell/?in= 대신 그 리디렉션 대상부터 시작(리디렉션 2회 → 1회). 최종 주소의 지역 키워드를 학습해 저장.
+    if(res==null){res=fetch("/kr/search/buy-sell/?in="+enc(slug)+"&q="+enc(q)+sp,true,stop);actual=finalQuery(res,q);if(actual==null)throw new Unknown("최종 검색 경로 또는 검색어 미확인");if(actual.endsWith(" "+q)&&regionPrefs!=null){String learned=actual.substring(0,actual.length()-q.length()-1).trim();if(!learned.isEmpty())regionPrefs.edit().putString(slug+"_kw",learned).apply();}}
+   }finally{m.searchMs=android.os.SystemClock.elapsedRealtime()-search;}stage.report("응답 수신 · 매물 및 등록 시간 분석 중");long parseStart=android.os.SystemClock.elapsedRealtime();Parsed parsed;try{parsed=parse(res.body);}finally{m.parseMs=android.os.SystemClock.elapsedRealtime()-parseStart;}if(stop.get())throw new InterruptedIOException("중지");cache(key,parsed);if(diskCache!=null)diskCache.put(key,parsed);return parsed;
   }catch(Exception e){m.failed=true;m.timeout=e instanceof java.net.SocketTimeoutException;throw e;}finally{m.totalMs=android.os.SystemClock.elapsedRealtime()-begin;metrics.regions.add(m);metrics.jobs.decrementAndGet();current.remove();activeStage.remove();}
  }
 }
