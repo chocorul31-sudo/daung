@@ -1,0 +1,11 @@
+3.0.6-fix verification
+Actual tests run using OpenJDK compiler module (no external HTTP):
+- Java syntax parse: all 10 app Java files PASS.
+- Existing BatchCheck: 167 jobs, exactly once, completion once, sample five workers, single worker, cancellation, failure continuation, latest ordering PASS.
+- Existing PaceCheck: 20 simulated jobs / configured test pacing PASS.
+- New SearchCompletionCheck: region-first, base-first, reset, duplicate completion PASS.
+- New SearchRouteCheck: 14 assertions (URL normalization, query validation, region alias, title match, price, listing URL canonicalization) PASS.
+  SearchEngine and SearchCache compile against temporary Android/Jsoup/org.json API stubs. Pure route/price/match methods use no stub behavior.
+- ParserFixtureCheck added for actual Jsoup and org.json runtime; NOT executed (dependencies unavailable).
+- Real APK compilation, Android UI and live Daangn HTML response NOT tested.
+- Existing 167/1 thread selection, RequestPace, RegionBatch, fetch transport, image pool unchanged. Do not interpret legacy v302/v303 historical speed notes as the settings of the supplied Fast ZIP.

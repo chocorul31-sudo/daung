@@ -1,0 +1,11 @@
+3.0.7 Final local verification
+PASS: Java syntax parse of all 11 app source files.
+PASS: SearchEngine compilation against temporary Android, Jsoup and org.json API stubs; real Android build not verified.
+PASS: SearchRouteCheck pure URL/region/title/price checks (14 assertions).
+PASS: SearchCompletionCheck region-first/base-first completion, reset, duplicate completion (7 assertions).
+PASS: FinalPolicyCheck extra-only/direct-buy (5 assertions), unknown price ordering, explicit direct-buy label, one concurrent first lookup, inconclusive lookup cached, retry after transient failure, same-scope pagination (3 assertions), unknown prices retained, merge price and direct-buy flags (16 assertions total).
+PASS: existing BatchCheck and PaceCheck offline simulated job tests.
+PASS: original fetch transport, RequestPace, RegionBatch and UI executor counts compared unchanged.
+NOT RUN: real Jsoup/Android ParserFixtureCheck (dependencies unavailable).
+NOT RUN: actual Android APK compilation, app restart preference persistence, Android Settings panel opening and device UI, real Daangn responses or total collection performance.
+No real-service load test performed. See FINAL_README.txt for scope and limitations.

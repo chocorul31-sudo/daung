@@ -1,3 +1,7 @@
+현재 수정본: 3.0.7 Final. 사용법/변경사항/검증 범위는 FINAL_README.txt와 tests/RESULTS_FINAL.txt 참조. 아래는 이전 버전 이력입니다.
+
+현재 수정본: 3.0.6-fix. 정확한 변경점 및 검증 범위는 FIX_README.txt와 tests/RESULTS_FIX.txt를 참조. 아래는 기존 버전의 변경 이력이며 Fast ZIP의 현재 설정을 나타내지 않습니다.
+
 토끼의 보물찾기 3.0.2 — 속도 및 화면 공간 개선판
 기준: 사용자가 제공한 daangn_native_v301_popup(1).zip
 
